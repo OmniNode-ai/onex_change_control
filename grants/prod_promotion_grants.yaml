@@ -822,12 +822,27 @@
 #                (named here because the new unit refuses to start without the
 #                 two variables this drop-in sets; the schema has one digest slot)
 #
-# ROLLBACK TARGET (the installed revision, read live 2026-12-14). Installed unit
-# sha256 fdeb07f61b6c4feb18dee9008282102173aeefd47e797fb0ee5e36bc0b7a3430 is the
+# THE APPROVED ACTION. Three steps, in this order, and nothing else:
+#   1. install the tracked unit file over the installed copy;
+#   2. install the tracked drop-in beside it, then daemon-reload;
+#   3. run `systemctl disable deploy-agent.service`.
+# The unit stays installed, stopped and DISABLED. It is not started and it is
+# not enabled by this grant, so no prod-lane agent (DEPLOY_AGENT_ALLOWED_LANES=prod
+# comes from the drop-in) starts on the dev runtime host at the next boot. Step 3
+# exists because the unit is `enabled` today: installing the drop-in alone would
+# turn a dormant enabled unit into a prod-lane agent at boot, on a host whose
+# compose prod lane has had no live destination since 2026-09-13 (OMN-18320).
+# Enabling or starting the unit later is a separate act that needs its own grant.
+#
+# ROLLBACK TARGET (the installed revision and enable state, read live
+# 2026-12-14). Installed unit sha256
+# fdeb07f61b6c4feb18dee9008282102173aeefd47e797fb0ee5e36bc0b7a3430 is the
 # tracked file at omnibase_infra commit 8a3604088 (2026-07-01, OMN-13760).
-# Rollback = reinstall that blob and the installed drop-in, then daemon-reload.
 # The unit is `enabled` and `inactive` (no journal entries); the compose prod
 # lane has had no live destination since 2026-09-13 (OMN-18320).
+# Rollback = reinstall that blob and the installed drop-in, daemon-reload, then
+# `systemctl enable deploy-agent.service` to restore the enabled state. It is
+# left inactive either way, so a rollback does not start or interrupt anything.
 #
 # SCHEMA LIMIT, DISCLOSED. This schema has an image-digest arm and a k8s
 # manifest arm; a host systemd unit is neither, and nothing in
@@ -852,7 +867,10 @@ entries:
     reason: >-
       OMN-27442: install the tracked prod-lane deploy-agent.service unit (sha256 8c1d10d7..., omnibase_infra
       dev 32de793e, carrying #6703 and #6695) over the installed 2026-07-01 copy (sha256 fdeb07f6...),
-      together with the tracked drop-in (sha256 dd026e66...) that sets DEPLOY_AGENT_ALLOWED_LANES and
-      KAFKA_SECURITY_PROTOCOL. Rollback target: reinstall the installed revision (omnibase_infra 8a3604088).
+      together with the tracked drop-in (sha256 dd026e66...) that sets DEPLOY_AGENT_ALLOWED_LANES=prod
+      and KAFKA_SECURITY_PROTOCOL, AND run systemctl disable on deploy-agent.service. The unit stays installed,
+      stopped and disabled, so no prod-lane agent starts at boot; enabling or starting it is not approved
+      here. Rollback target: the current unit file (omnibase_infra 8a3604088, sha256 fdeb07f6...) with
+      the installed drop-in, and the current enable state (enabled, inactive), restored by systemctl enable.
       Requested by agent lane prodgrant-agentunit-0920 at the operator's 2026-12-14 instruction; requested_by
       is that lane, not the approver.
